@@ -2,6 +2,9 @@
 
 # AvioWeave Boulders
 
+<img src="icon.svg" width="72" height="72" alt="icon" align="right">
+
+
 A small library of procedurally-generated boulder meshes, reused many times over with randomized rotation, scale
 and position to dress mountain slopes and elevation bands so they read as naturally rocky — instead of bare ground
 or a flat rock texture. Part of the [AvioWeave](https://github.com/avioweave) family. All AvioWeave libraries:
