@@ -1,0 +1,15 @@
+{
+  "name": "@avioweave/boulders",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Procedurally-generated boulder meshes for instanced mountain-slope scatter (AvioWeave family, working codename).",
+  "type": "module",
+  "main": "src/index.js",
+  "license": "MIT",
+  "peerDependencies": {
+    "three": ">=0.170.0"
+  },
+  "scripts": {
+    "test": "node --test test/"
+  }
+}
