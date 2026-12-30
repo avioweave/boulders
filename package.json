@@ -9,7 +9,13 @@
   "peerDependencies": {
     "three": ">=0.170.0"
   },
+  "dependencies": {
+    "@avioweave/foundation": "github:avioweave/foundation#fix/npm-install-prepare-build"
+  },
   "scripts": {
     "test": "node --test test/"
+  },
+  "allowScripts": {
+    "github:avioweave/foundation#1d56f93cbfb537f45b0b80941b7a9752d0e922c3": true
   }
 }

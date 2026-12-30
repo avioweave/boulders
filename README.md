@@ -42,6 +42,18 @@ This does **not** duplicate [avioweave/surfaces](https://github.com/avioweave/su
 works, and owns near-camera ground-level rock placement tied to a specific ground surface/texture. See
 [Boundary with avioweave/surfaces](#boundary-with-avioweavesurfaces) below for exactly how the two divide up the work.
 
+## Seeding: built on @avioweave/foundation from the start
+
+`seedFromLocation`/`seedFromKey`/`randomFrom` in `src/index.js` are real (not a stub) and built entirely on
+[`@avioweave/foundation`](https://github.com/avioweave/foundation)'s seeded hash/PRNG primitives
+(`createHashSeed`, `appendHashSeedNumber`, `registerHashLabel`, `createRandom`). That package is the canonical
+port of Kognabo's shared hash/noise/PRNG/math/position/Voronoi utilities, created specifically to stop
+`avioweave/trees` (`geoseed.js`) and `avioweave/surfaces` (`noise.js`) from being two independent, differently
+-signatured `seedFromLocation` implementations — and boulders avoiding becoming a *third* one from day one is
+exactly why this repo depends on it instead of rolling its own `hash32`/`mulberry32`. Unlike trees and surfaces,
+boulders has no pre-existing implementation, sim-parity test, or already-shipped forest to preserve, so there
+was no reason to keep anything local here.
+
 ## Precedent: how trees and surfaces already do seeded, instanced variety
 
 Checked both sibling repos before designing anything here, specifically to reuse their pattern rather than invent a
