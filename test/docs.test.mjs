@@ -27,6 +27,15 @@ test('Pages demos an instanced field on a 3D slope and a single-asset close view
   assert.match(html,/data-view="top"/);
 });
 
+test('checked-in foundation browser ESM graph resolves and plans a slope field', async () => {
+  const { planScatter } = await import('../docs/vendor/foundation/scatter/index.js');
+  const placements = planScatter({
+    bounds: { minX: 0, maxX: 2, minZ: 0, maxZ: 2 }, spacing: 1,
+    sampleHeight: () => 1, seed: 0, rotationJitter: false,
+  });
+  assert.equal(placements.length, 4);
+});
+
 test('Pages publishes exact mesh source and pinned MIT Three module', async () => {
   for (const [source, published] of [
     ['src/mesh.js','docs/mesh.js'],

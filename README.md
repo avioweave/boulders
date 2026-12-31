@@ -76,10 +76,18 @@ material. Supply a shared material when making many independent meshes, and
 dispose owned geometries/materials after use. The [live Three.js preview](https://avioweave.github.io/boulders/)
 shows the instanced field on a 3D slope and a single asset, with rock-type and
 seed controls, shadows, orbit/zoom, and quarter/side/top camera presets.
-Run `npm ci && npm run build:docs && npm test` to mirror the mesh module,
-Three.js r180 module/core and MIT notice into the Pages `docs/` boundary.
-The source is original; only Three.js is vendored. Full terrain-sim integration
-and distance LOD remain future work.
+Run `npm ci && npm run build:docs && npm test` to mirror authored source and
+Three.js r180 into the Pages `docs/` boundary. The foundation ESM runtime and
+MIT notice are a **reviewed, checked-in snapshot** of the pinned Git commit;
+normal builds validate the package/lock pin and browser import graph but never
+copy `node_modules/@avioweave/foundation/dist` over it. Git-dependency prepare
+can reorder exports and rename chunks across clean installs. Only when
+intentionally changing that vendor snapshot, run `npm run vendor:update`, inspect
+and commit the complete `docs/vendor/foundation/` graph together; the command
+checks the pin and rejects missing browser ESM imports before replacement.
+The geometry is original; Three.js and the pinned foundation runtime are
+vendored under their MIT notices. Full terrain-sim integration and distance
+LOD remain future work.
 
 ## Vision
 
