@@ -18,13 +18,13 @@ not" → "Boundary with avioweave/surfaces" sections below before writing any co
 scope questions most likely to cause duplicate or misplaced work (surfaces vs. boulders vs. materials vs.
 sim, and the road-cut question specifically).
 
-## Current implementation: terrain-aware placement
+## Current implementation: placement + Three.js assets
 
-`planBoulders()` is a pure, worker-safe heightfield planner. It samples a
+`planBoulders()` remains a pure, worker-safe heightfield planner. It samples a
 **world-anchored grid** at cell centers, so splitting the same area into tiles
 preserves placements. It filters by inclusive elevation band (meters) and
 slope (rise/run), estimating slope with central differences. Its output is
-`[{ x, y, z, slope }]` in z-major order; no mesh or three.js objects yet.
+`[{ x, y, z, slope }]` in z-major order, unchanged.
 
 ```js
 import { planBoulders } from './src/index.js';
@@ -39,12 +39,30 @@ const candidates = planBoulders({
 ```
 
 Non-finite height or gradient samples skip that cell. Invalid bounds, spacing
-or bands throw `RangeError`. This first pass deliberately returns *candidates*
-on a regular grid, not randomized natural-looking scatter, transforms, geometry
-or rock materials. `STATUS` remains `'scaffold'` for compatibility until those
-parts exist. The [interactive procedural demo](https://avioweave.github.io/boulders/)
-shows elevation/slope filtering; run `npm run build:docs` before `npm test`
-to mirror runtime JS and favicon into the Pages `docs/` boundary.
+or bands throw `RangeError`. The planner returns *candidates* on a regular grid,
+not jittered transforms. `STATUS` remains `'scaffold'` for API compatibility.
+
+`src/mesh.js` exports `createBoulderGeometry({ seed, family })`,
+`createBoulderMaterial()` and `createBoulder({ seed, family, placement, scale, material })`.
+Families are `block`, `slab`, and `spire`; seeds deterministically vary the
+closed, flat-shaded triangular shell. Geometry is local +Y with its base at
+`y=0`; pass a planner record directly as `placement`. Supply a shared material
+when constructing many meshes, and dispose individual geometries after use.
+
+```js
+import { createBoulder, createBoulderMaterial } from './src/mesh.js';
+const material = createBoulderMaterial();
+const rocks = candidates.map((placement, i) => createBoulder({
+  placement, seed: i + 1, family: ['block', 'slab', 'spire'][i % 3], material,
+}));
+```
+
+The [live Three.js preview](https://avioweave.github.io/boulders/) includes
+lighting, ground shadows, orbit/zoom and quarter/side/top camera presets.
+Run `npm ci && npm run build:docs && npm test` to mirror the mesh module,
+Three.js r180 module/core and MIT notice into the Pages `docs/` boundary.
+The source is original; only Three.js is vendored. No terrain sim integration,
+GPU instancing or LOD is implemented yet.
 
 ## Vision
 
@@ -133,9 +151,10 @@ primary diagnostic — color is the least reliable cue, which matters for choosi
 paint, metal, rubber, plastic, fabric, wood, concrete, asphalt, brick, etc.), each as a `createSurface()`-style
 preset plus a catalog tile, per its own `CONTRIBUTING.md` bar ("used in 2+ repos or generic"). Granite/limestone/
 shale/sandstone presets are needed by at least two consumers from day one — this repo's boulder meshes *and*
-avioweave/surfaces' `outcrop`/`scree`/`field-boulders` ground surfaces — so they clear that bar immediately and
-should not be duplicated or forked between repos. **Boulders will consume `@avioweave/materials` presets, not ship
-its own rock materials.** Tracked as `avioweave/materials#<issue>` (filed below).
+avioweave/surfaces' `outcrop`/`scree`/`field-boulders` ground surfaces — so they clear that bar immediately.
+Boulders currently ships a self-contained generic stone material for its preview.
+Named geological PBR presets shared across repos remain proposed for
+`@avioweave/materials`; this preview does not claim to simulate each lithology.
 
 ## The road-cut question — an actual decision
 

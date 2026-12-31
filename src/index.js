@@ -1,4 +1,4 @@
-// AvioWeave Boulders: pure terrain sampling; geometry and draw calls are future work.
+// AvioWeave Boulders: pure terrain sampling; Three.js assets live in mesh.js.
 // Vision and scope: see README.md.
 
 /**

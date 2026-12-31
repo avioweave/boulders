@@ -1,7 +1,9 @@
 import { copyFile, mkdir } from 'node:fs/promises';
 const docs = new URL('../docs/', import.meta.url);
-await mkdir(docs, { recursive: true });
+await mkdir(new URL('vendor/',docs), { recursive: true });
 await Promise.all([
-  copyFile(new URL('../src/index.js', import.meta.url), new URL('boulders.js', docs)),
-  copyFile(new URL('../icon.svg', import.meta.url), new URL('icon.svg', docs)),
-]);
+  ['src/index.js','boulders.js'], ['src/mesh.js','mesh.js'], ['icon.svg','icon.svg'],
+  ['node_modules/three/build/three.core.js','vendor/three.core.js'],
+  ['node_modules/three/build/three.module.js','vendor/three.module.js'],
+  ['node_modules/three/LICENSE','vendor/three-LICENSE'],
+].map(([from,to]) => copyFile(new URL('../'+from,import.meta.url),new URL(to,docs))));

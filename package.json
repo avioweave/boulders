@@ -12,5 +12,8 @@
   "scripts": {
     "build:docs": "node scripts/build-docs.mjs",
     "test": "node --test test/"
+  },
+  "devDependencies": {
+    "three": "0.180.0"
   }
 }
