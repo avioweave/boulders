@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AvioWeave Boulders — elevation-band planner</title>
+<link rel="icon" href="./icon.svg" type="image/svg+xml">
+<style>
+  body { margin:0; background:#111b22; color:#e5e9e5; font:16px system-ui,sans-serif; }
+  main { max-width:840px; padding:24px; margin:auto; }
+  canvas { width:100%; background:#273b39; border-radius:12px; }
+  label { display:block; margin:14px 0; } input { width: min(400px, 70%); vertical-align:middle; }
+  small { color:#abc2bb; }
+</style>
+</head>
+<body><main>
+<h1>Mountain boulder placement</h1>
+<p>Pure heightfield planner: elevation and slope filters pick world-anchored grid cells. Dots are proposed placements, not rendered meshes.</p>
+<label>Minimum elevation <input id="elevation" type="range" min="0" max="120" value="45"> <output id="elevationValue"></output></label>
+<label>Minimum slope <input id="slope" type="range" min="0" max="100" value="25"> <output id="slopeValue"></output></label>
+<p id="count" role="status"></p>
+<canvas id="map" width="800" height="520" aria-label="Topographic elevation map with candidate boulder placements"></canvas>
+<p><small>Procedural demo: no external imagery, rock materials, or three.js dependency. The planner returns positions and slope; geometry and instancing remain future work.</small></p>
+</main>
+<script type="module">
+import { planBoulders } from './boulders.js';
+const canvas = document.querySelector('#map'), context = canvas.getContext('2d');
+const height = (x,z) => Math.max(0, 120 - Math.hypot((x-400)*0.36, (z-260)*0.55) + 9*Math.sin(x/48)*Math.cos(z/60));
+function draw() {
+  const minElevation = Number(document.querySelector('#elevation').value);
+  const minSlope = Number(document.querySelector('#slope').value)/100;
+  document.querySelector('#elevationValue').value = `${minElevation} m`;
+  document.querySelector('#slopeValue').value = minSlope.toFixed(2);
+  const image = context.createImageData(800, 520);
+  for(let z=0; z<520; z++) for(let x=0; x<800; x++) {
+    const h=height(x,z), i=(z*800+x)*4, contour = Math.abs(h%10-5)<0.7;
+    image.data[i]=contour?75:35+h*.55;
+    image.data[i+1]=contour?95:60+h*.75;
+    image.data[i+2]=contour?86:55+h*.55;
+    image.data[i+3]=255;
+  }
+  context.putImageData(image,0,0);
+  const rocks = planBoulders({bounds:{minX:0,maxX:800,minZ:0,maxZ:520}, spacing:16,
+    sampleHeight:height, elevationBand:[minElevation,120], slopeRange:[minSlope,Infinity]});
+  context.fillStyle='#e7c689';
+  for(const {x,z} of rocks) { context.beginPath(); context.arc(x,z,3.5,0,Math.PI*2); context.fill(); }
+  document.querySelector('#count').textContent = `${rocks.length} candidate boulder positions`;
+}
+document.querySelectorAll('input').forEach(input=>input.addEventListener('input',draw));
+draw();
+</script>
+</body></html>

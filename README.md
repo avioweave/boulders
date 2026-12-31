@@ -10,6 +10,34 @@ and position to dress mountain slopes and elevation bands so they read as natura
 or a flat rock texture. Part of the [AvioWeave](https://github.com/avioweave) family. All AvioWeave libraries:
 https://github.com/avioweave and https://avioweave.github.io/
 
+## Current implementation: terrain-aware placement
+
+`planBoulders()` is a pure, worker-safe heightfield planner. It samples a
+**world-anchored grid** at cell centers, so splitting the same area into tiles
+preserves placements. It filters by inclusive elevation band (meters) and
+slope (rise/run), estimating slope with central differences. Its output is
+`[{ x, y, z, slope }]` in z-major order; no mesh or three.js objects yet.
+
+```js
+import { planBoulders } from './src/index.js';
+
+const candidates = planBoulders({
+  bounds: { minX: 0, maxX: 100, minZ: 0, maxZ: 100 }, // upper edges exclusive
+  spacing: 10, // world units; cells centered at (n + 0.5) * spacing
+  sampleHeight: (x, z) => terrainHeight(x, z), // must support samples beyond bounds
+  elevationBand: [50, 100], // optional; default unbounded
+  slopeRange: [0.3, 1.5], // optional; default [0, Infinity]
+});
+```
+
+Non-finite height or gradient samples skip that cell. Invalid bounds, spacing
+or bands throw `RangeError`. This first pass deliberately returns *candidates*
+on a regular grid, not randomized natural-looking scatter, transforms, geometry
+or rock materials. `STATUS` remains `'scaffold'` for compatibility until those
+parts exist. The [interactive procedural demo](https://avioweave.github.io/boulders/)
+shows elevation/slope filtering; run `npm run build:docs` before `npm test`
+to mirror runtime JS and favicon into the Pages `docs/` boundary.
+
 ## Vision
 
 Lewis's framing (Dec 29 2026): *"would it make sense to have like a boulders library, but use the boulders

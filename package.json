@@ -10,6 +10,7 @@
     "three": ">=0.170.0"
   },
   "scripts": {
+    "build:docs": "node scripts/build-docs.mjs",
     "test": "node --test test/"
   }
 }
