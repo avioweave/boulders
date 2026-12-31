@@ -43,26 +43,41 @@ or bands throw `RangeError`. The planner returns *candidates* on a regular grid,
 not jittered transforms. `STATUS` remains `'scaffold'` for API compatibility.
 
 `src/mesh.js` exports `createBoulderGeometry({ seed, family })`,
-`createBoulderMaterial()` and `createBoulder({ seed, family, placement, scale, material })`.
-Families are `block`, `slab`, and `spire`; seeds deterministically vary the
-closed, flat-shaded triangular shell. Geometry is local +Y with its base at
-`y=0`; pass a planner record directly as `placement`. Supply a shared material
-when constructing many meshes, and dispose individual geometries after use.
+`createBoulderMaterial({ rockType })`, `createBoulder({ seed, family, placement, scale, rockType, material })`,
+and `createBoulderField({ placements, seed, prototypes, rockType, scaleRange, sampleHeight, sampleNormal, positionJitter })`.
+Families are `block`, `slab`, and `spire`; finishes are stylized `granite`,
+`basalt`, `sandstone`, and `limestone` procedural albedo maps (not strict
+geological simulations). Seeds deterministically vary the closed faceted shell.
+Geometry is local +Y with its flat base at `y=0`.
 
 ```js
-import { createBoulder, createBoulderMaterial } from './src/mesh.js';
-const material = createBoulderMaterial();
-const rocks = candidates.map((placement, i) => createBoulder({
-  placement, seed: i + 1, family: ['block', 'slab', 'spire'][i % 3], material,
-}));
+import { createBoulderField } from './src/mesh.js';
+const field = createBoulderField({
+  placements: candidates, seed: 17, prototypes: 6, rockType: 'sandstone',
+  scaleRange: [0.5, 1.2], sampleHeight: terrainHeight,
+});
+scene.add(field); // THREE.Group of at most six InstancedMeshes, one shared material
+// Later: scene.remove(field); field.userData.dispose();
 ```
 
-The [live Three.js preview](https://avioweave.github.io/boulders/) includes
-lighting, ground shadows, orbit/zoom and quarter/side/top camera presets.
+Each `(x,z,seed)` independently chooses a prototype, yaw, nonuniform scale,
+and optional world-unit position jitter (default 0.25 when height sampling is
+available); input order and adjacent tile boundaries do not change transforms.
+The height is resampled after jitter. The terrain
+height sampler estimates a local normal for slope alignment. Planner records
+must contain the correct sampled `y`; the flat base is tangent at that point.
+For a terrain mesh with its own exact normals, provide `sampleNormal(x,z)`.
+The field does not own the supplied placements or a terrain mesh.
+
+`createBoulder()` remains available for a single close-study mesh or custom
+material. Supply a shared material when making many independent meshes, and
+dispose owned geometries/materials after use. The [live Three.js preview](https://avioweave.github.io/boulders/)
+shows the instanced field on a 3D slope and a single asset, with rock-type and
+seed controls, shadows, orbit/zoom, and quarter/side/top camera presets.
 Run `npm ci && npm run build:docs && npm test` to mirror the mesh module,
 Three.js r180 module/core and MIT notice into the Pages `docs/` boundary.
-The source is original; only Three.js is vendored. No terrain sim integration,
-GPU instancing or LOD is implemented yet.
+The source is original; only Three.js is vendored. Full terrain-sim integration
+and distance LOD remain future work.
 
 ## Vision
 

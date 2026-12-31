@@ -14,6 +14,19 @@ test('Pages demo includes the exact library source and icon', async () => {
   assert.match(html, /\.\/icon\.svg/);
 });
 
+test('Pages demos an instanced field on a 3D slope and a single-asset close view', async () => {
+  const html=await readFile(new URL('docs/index.html',root),'utf8');
+  assert.match(html,/createBoulderField\(/);
+  assert.match(html,/PlaneGeometry\(/);
+  assert.match(html,/setY\(/);
+  assert.match(html,/id="rockType"/);
+  assert.match(html,/data-mode="field"/);
+  assert.match(html,/data-mode="single"/);
+  assert.match(html,/data-view="quarter"/);
+  assert.match(html,/data-view="side"/);
+  assert.match(html,/data-view="top"/);
+});
+
 test('Pages publishes exact mesh source and pinned MIT Three module', async () => {
   for (const [source, published] of [
     ['src/mesh.js','docs/mesh.js'],

@@ -24,6 +24,7 @@ label {display:block;color:#b8c3b8;font-size:12px;letter-spacing:.1em;text-trans
 select,input[type=number] {display:block;margin-top:9px;width:100%;background:#263835;border:1px solid #71847788;border-radius:8px;padding:11px 12px;color:#f1edda;font-size:16px}
 input[type=range] {width:100%;accent-color:#c6a977;margin-top:12px} output {float:right;color:#e0c694}
 .view-buttons {display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:10px}
+.mode-buttons {grid-template-columns:repeat(2,1fr)}
 button {border:1px solid #7c8e7a77;border-radius:7px;background:#263835;color:#d5ddd0;padding:9px 3px;cursor:pointer} button.active,button:hover {background:#bfa575;color:#17211f;border-color:#bfa575}
 .toggle {display:flex;align-items:center;gap:10px;letter-spacing:0;text-transform:none;font-size:14px}.toggle input{accent-color:#c6a977}
 .meta {font-size:12px;color:#9faea2;line-height:1.6;border-top:1px solid #64756b66;padding-top:15px;margin-top:auto}
@@ -35,28 +36,30 @@ footer {padding-top:22px;padding-bottom:40px;color:#94a59c;font-size:13px;line-h
 <body>
 <header><div class="brand">AVIOWEAVE / BOULDERS</div><div class="tag">PROCEDURAL ASSET STUDY · 01</div></header>
 <main>
-<h1>Stone, shaped by chance.</h1>
-<p class="intro">A reusable faceted boulder mesh for Three.js. Each seeded form is a closed, grounded solid with mineral-grain texture and individually tinted faces. Explore the profile, then orbit it in real time.</p>
+<h1>Mountains, dressed in stone.</h1>
+<p class="intro">A small library of seeded boulder prototypes, repeated across a real 3D slope with world-stable rotation, nonuniform scale and terrain-aligned footing. Switch to the close study to inspect each faceted rock finish.</p>
 <div class="layout">
   <section class="stage" aria-label="Interactive Three.js boulder preview">
     <div class="stage-label" id="stageLabel">01 / BLOCK · QUARTER</div>
     <div class="stage-hint">DRAG TO ORBIT &nbsp;·&nbsp; SCROLL TO ZOOM</div>
   </section>
   <aside class="panel">
-    <h2>Shape controls</h2>
-    <label>Family<select id="family"><option value="block">Block · weathered</option><option value="slab">Slab · low profile</option><option value="spire">Spire · upright</option></select></label>
-    <label>Seed<input id="seed" type="number" min="0" max="999999" value="17"></label>
-    <label>Scale <output id="scaleValue">1.0×</output><input id="scale" type="range" min="60" max="150" value="100"></label>
+    <h2>Terrain & stone</h2>
+    <div><label>Preview</label><div class="view-buttons mode-buttons"><button data-mode="field" class="active">Mountain field</button><button data-mode="single">Close study</button></div></div>
+    <label>Rock finish<select id="rockType"><option value="granite">Granite · speckled</option><option value="basalt">Basalt · charcoal</option><option value="sandstone">Sandstone · warm bands</option><option value="limestone">Limestone · pale bands</option></select></label>
+    <label>Close-study profile<select id="family"><option value="block">Block · weathered</option><option value="slab">Slab · low profile</option><option value="spire">Spire · upright</option></select></label>
+    <label>World seed<input id="seed" type="number" min="0" max="999999" value="17"></label>
+    <label>Size <output id="scaleValue">1.0×</output><input id="scale" type="range" min="60" max="150" value="100"></label>
     <div><label>Camera</label><div class="view-buttons"><button data-view="quarter" class="active">Quarter</button><button data-view="side">Side</button><button data-view="top">Top</button></div></div>
     <label class="toggle"><input id="rotate" type="checkbox"> Slow rotation</label>
-    <div class="meta"><div id="count" role="status"></div>One mesh per rock; generated normals, face colors, and procedural albedo. Planner placements appear behind the hero stone.</div>
+    <div class="meta"><div id="count" role="status"></div>Six prototype geometries maximum, one shared rock material, and one instanced draw call per occupied prototype. Stylized finishes, not geological simulations.</div>
   </aside>
 </div>
 </main>
 <footer>Original procedural geometry. Three.js r180 is bundled under its <a href="./vendor/three-LICENSE">MIT license</a>. The terrain sampler in <code>planBoulders()</code> is unchanged; this is an asset preview, not a full terrain simulation.</footer>
 <script type="module">
 import * as THREE from 'three';
-import {createBoulder, createBoulderMaterial} from './mesh.js';
+import {createBoulder, createBoulderField} from './mesh.js';
 import {planBoulders} from './boulders.js';
 const stage=document.querySelector('.stage');
 const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
@@ -66,7 +69,7 @@ renderer.outputColorSpace=THREE.SRGBColorSpace;
 renderer.toneMapping=THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure=1.18;
 stage.prepend(renderer.domElement);
-const scene=new THREE.Scene(); scene.background=new THREE.Color(0x263531); scene.fog=new THREE.Fog(0x263531,12,27);
+const scene=new THREE.Scene(); scene.background=new THREE.Color(0x263531); scene.fog=new THREE.Fog(0x263531,16,55);
 const camera=new THREE.PerspectiveCamera(38,1,.1,100);
 const ambient=new THREE.HemisphereLight(0xdfe9d5,0x363e37,2.1);scene.add(ambient);
 const sun=new THREE.DirectionalLight(0xffe1af,3.8);sun.position.set(-3,8,5);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);
@@ -74,45 +77,57 @@ sun.shadow.camera.left=-8;sun.shadow.camera.right=8;sun.shadow.camera.top=8;sun.
 const rim=new THREE.DirectionalLight(0xb5d4ca,2);rim.position.set(4,4,-5);scene.add(rim);
 const ground=new THREE.Mesh(new THREE.PlaneGeometry(200,200),new THREE.MeshStandardMaterial({color:0x475448,roughness:1}));
 ground.rotation.x=-Math.PI/2;ground.position.y=-.025;ground.receiveShadow=true;scene.add(ground);
-const heroMaterial=createBoulderMaterial();
-const group=new THREE.Group();scene.add(group);
-const placements=planBoulders({bounds:{minX:-6,maxX:6,minZ:-5,maxZ:5},spacing:2.25,
-  sampleHeight:(x,z)=>Math.max(0,.1+ .05*Math.sin(x*1.7)*Math.cos(z*1.1)),elevationBand:[0,1],slopeRange:[0,1]});
-let hero;
-function rebuild(){
-  if(hero){group.remove(hero);hero.geometry.dispose();}
-  const seed=Number(document.querySelector('#seed').value)||0, family=document.querySelector('#family').value;
-  hero=createBoulder({seed,family,scale:Number(document.querySelector('#scale').value)/100,material:heroMaterial});
-  hero.position.set(0,0,0);group.add(hero);
-  document.querySelector('#scaleValue').value=`${hero.scale.x.toFixed(1)}×`;
-  document.querySelector('#stageLabel').textContent=`01 / ${family.toUpperCase()} · ${view.toUpperCase()}`;
-}
-const scatter=new THREE.Group();scene.add(scatter);
-for(const [i,p] of placements.entries()){
-  if(Math.hypot(p.x,p.z)<2.4) continue;
-  const rock=createBoulder({seed:110+i*73,family:['block','slab','spire'][i%3],placement:{...p,y:0},scale:.17+(i%4)*.05,material:heroMaterial});
-  rock.rotation.y=i*1.7;scatter.add(rock);
-}
-document.querySelector('#count').textContent=`${placements.length} planner positions · ${scatter.children.length} scene rocks`;
+const height=(x,z)=>.29*x+.09*z+.4+.35*Math.sin(x*.7)*Math.cos(z*.5);
+const terrainGeometry=new THREE.PlaneGeometry(16,16,80,80);
+terrainGeometry.rotateX(-Math.PI/2);
+const terrainPositions=terrainGeometry.attributes.position;
+for(let i=0;i<terrainPositions.count;i++)terrainPositions.setY(i,height(terrainPositions.getX(i),terrainPositions.getZ(i)));
+terrainGeometry.computeVertexNormals();
+const terrain=new THREE.Mesh(terrainGeometry,new THREE.MeshStandardMaterial({color:0x5a6753,roughness:1,side:THREE.DoubleSide}));
+terrain.receiveShadow=true;scene.add(terrain);
+const placements=planBoulders({bounds:{minX:-6.4,maxX:6.4,minZ:-6.4,maxZ:6.4},spacing:1.28,sampleHeight:height});
+let field,hero,mode=new URLSearchParams(location.search).get('mode')==='single'?'single':'field';
 let view=new URLSearchParams(location.search).get('view')||'quarter';
 if(!['quarter','side','top'].includes(view))view='quarter';
-let yaw=.7,pitch=.38,dist=5.7;
-function setView(next){view=next;({quarter:()=>{yaw=.7;pitch=.38},side:()=>{yaw=Math.PI/2;pitch=.15},top:()=>{yaw=0;pitch=1.42}}[view])();
-  document.querySelectorAll('[data-view]').forEach(b=>b.classList.toggle('active',b.dataset.view===view));
-  history.replaceState(null,'',`?view=${view}`);
-  document.querySelector('#stageLabel').textContent=`01 / ${document.querySelector('#family').value.toUpperCase()} · ${view.toUpperCase()}`;
+let yaw=.7,pitch=.38,dist=mode==='field'?18:5.7;
+function updateLabel(){document.querySelector('#stageLabel').textContent=`${mode==='field'?'MOUNTAIN FIELD':document.querySelector('#family').value.toUpperCase()} / ${document.querySelector('#rockType').value.toUpperCase()} · ${view.toUpperCase()}`;}
+function rebuild(){
+  if(field){scene.remove(field);field.userData.dispose();}
+  if(hero){scene.remove(hero);hero.geometry.dispose();hero.material.map.dispose();hero.material.dispose();}
+  const seed=Number(document.querySelector('#seed').value)||0, family=document.querySelector('#family').value;
+  const rockType=document.querySelector('#rockType').value, size=Number(document.querySelector('#scale').value)/100;
+  field=createBoulderField({placements,seed,prototypes:6,rockType,scaleRange:[.32*size,.7*size],sampleHeight:height,positionJitter:.36});
+  scene.add(field);
+  hero=createBoulder({seed,family,rockType,scale:size});scene.add(hero);
+  document.querySelector('#scaleValue').value=`${size.toFixed(1)}×`;
+  document.querySelector('#count').textContent=`${placements.length} rocks · ${field.children.length} prototype draw calls`;
+  showMode();
 }
-setView(view);rebuild();
-document.querySelectorAll('#family,#seed,#scale').forEach(el=>el.addEventListener('input',rebuild));
+function showMode(){
+  field.visible=terrain.visible=mode==='field';
+  hero.visible=ground.visible=mode==='single';
+  document.querySelectorAll('[data-mode]').forEach(b=>b.classList.toggle('active',b.dataset.mode===mode));
+  updateLabel();
+}
+function setMode(next){mode=next;dist=mode==='field'?18:5.7;showMode();setView(view);}
+function setView(next){view=next;({quarter:()=>{yaw=.7;pitch=.45},side:()=>{yaw=Math.PI/2;pitch=mode==='field'?.58:.20},top:()=>{yaw=0;pitch=1.48}}[view])();
+  dist=mode==='field'?(view==='top'?25:18):5.7;
+  document.querySelectorAll('[data-view]').forEach(b=>b.classList.toggle('active',b.dataset.view===view));
+  history.replaceState(null,'',`?mode=${mode}&view=${view}`);
+  updateLabel();
+}
+rebuild();setView(view);
+document.querySelectorAll('#family,#rockType,#seed,#scale').forEach(el=>el.addEventListener('input',rebuild));
+document.querySelectorAll('[data-mode]').forEach(b=>b.addEventListener('click',()=>setMode(b.dataset.mode)));
 document.querySelectorAll('[data-view]').forEach(b=>b.addEventListener('click',()=>setView(b.dataset.view)));
 let pointer=null;
 renderer.domElement.addEventListener('pointerdown',e=>{pointer=[e.clientX,e.clientY];renderer.domElement.setPointerCapture(e.pointerId)});
 renderer.domElement.addEventListener('pointermove',e=>{if(!pointer)return;yaw+=(e.clientX-pointer[0])*.008;pitch=THREE.MathUtils.clamp(pitch+(e.clientY-pointer[1])*.006,.06,1.5);pointer=[e.clientX,e.clientY]});
 renderer.domElement.addEventListener('pointerup',()=>{pointer=null});
-renderer.domElement.addEventListener('wheel',e=>{e.preventDefault();dist=THREE.MathUtils.clamp(dist+e.deltaY*.005,3.3,9)},{passive:false});
+renderer.domElement.addEventListener('wheel',e=>{e.preventDefault();dist=THREE.MathUtils.clamp(dist+e.deltaY*.009,mode==='field'?10:3.3,mode==='field'?28:9)},{passive:false});
 function render(){
   if(document.querySelector('#rotate').checked)yaw+=.003;
-  const target=new THREE.Vector3(0,.57,0);
+  const target=mode==='field'?new THREE.Vector3(0,height(0,0),0):new THREE.Vector3(0,.57,0);
   camera.position.set(target.x+dist*Math.sin(yaw)*Math.cos(pitch),target.y+dist*Math.sin(pitch),target.z+dist*Math.cos(yaw)*Math.cos(pitch));
   camera.lookAt(target);
   const w=stage.clientWidth,h=stage.clientHeight;

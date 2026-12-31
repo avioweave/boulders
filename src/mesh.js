@@ -37,7 +37,7 @@ export function createBoulderGeometry({ seed = 1, family = 'block' } = {}) {
     for (const v of [va,vb,vc]) {
       positions.push(v.x,v.y,v.z); normals.push(normal.x,normal.y,normal.z);
       colors.push(tint.r,tint.g,tint.b);
-      uvs.push(v.x * .44 + .5, v.z * .44 + v.y * .34 + .5);
+      uvs.push(v.x * .44 + .5, v.y * .65 + .5);
     }
   }
   const origin = [0,0,0], crown = [0,spec.height * .97,0];
@@ -60,12 +60,22 @@ export function createBoulderGeometry({ seed = 1, family = 'block' } = {}) {
   return geometry;
 }
 
-/** A small procedural mineral-grain albedo, combined with per-face stone tint. */
-export function createBoulderMaterial() {
+export const ROCK_TYPES = Object.freeze(['granite','basalt','sandstone','limestone']);
+
+/** Procedural mineral grain / bedding albedo multiplied by the faceted vertex color. */
+export function createBoulderMaterial({rockType='granite'} = {}) {
+  if(!ROCK_TYPES.includes(rockType)) throw new RangeError('invalid rock type');
   const size=64, data=new Uint8Array(size*size*4), rand=random(0x673425);
-  for (let i=0; i<size*size; i++) {
-    const value=Math.round(205 + rand()*48);
-    data.set([value,Math.round(value*.99),Math.round(value*.96),255],i*4);
+  for (let y=0; y<size; y++) for(let x=0; x<size; x++) {
+    const i=y*size+x, grain=rand(), fine=rand(), band=Math.sin(y*TAU/8)*.5+.5;
+    let rgb;
+    switch(rockType){
+      case 'basalt': { const pore=grain>.97 ? -25 : 0; rgb=[82+fine*17+pore,88+fine*15+pore,89+fine*13+pore]; break; }
+      case 'sandstone': { const v=band*24+fine*18; rgb=[225+v,164+v*.65,100+v*.43]; break; }
+      case 'limestone': { const v=band*16+fine*13; rgb=[214+v,207+v,181+v]; break; }
+      default: { const fleck=grain>.88 ? 35 : grain<.08 ? -35 : 0; rgb=[194+fine*25+fleck,196+fine*24+fleck,187+fine*24+fleck]; }
+    }
+    data.set([...rgb.map(v=>Math.max(0,Math.min(255,Math.round(v)))),255],i*4);
   }
   const map=new THREE.DataTexture(data,size,size,THREE.RGBAFormat);
   map.colorSpace=THREE.SRGBColorSpace;
@@ -78,12 +88,83 @@ export function createBoulderMaterial() {
 }
 
 /** Make a reusable scene mesh. placement accepts an unchanged planBoulders() record. */
-export function createBoulder({seed=1, family='block', placement, scale=1, material} = {}) {
+export function createBoulder({seed=1, family='block', placement, scale=1, rockType='granite', material} = {}) {
   if (!Number.isFinite(scale) || scale<=0) throw new RangeError('invalid boulder scale');
-  const mesh=new THREE.Mesh(createBoulderGeometry({seed,family}),material ?? createBoulderMaterial());
+  const mesh=new THREE.Mesh(createBoulderGeometry({seed,family}),material ?? createBoulderMaterial({rockType}));
   mesh.name=`boulder:${family}`;
   mesh.castShadow=true; mesh.receiveShadow=true;
   mesh.scale.setScalar(scale);
   if (placement) mesh.position.set(placement.x,placement.y,placement.z);
   return mesh;
+}
+
+function coordinateHash(x,z,seed,salt=0){
+  let h=Math.imul(Math.round(x*100),0x27d4eb2d)^Math.imul(Math.round(z*100),0x165667b1)^(seed>>>0)^salt;
+  h=Math.imul(h^(h>>>16),0x85ebca6b);
+  h=Math.imul(h^(h>>>13),0xc2b2ae35);
+  return (h^(h>>>16))>>>0;
+}
+
+/**
+ * Batch world-anchored planner records into at most `prototypes` InstancedMeshes.
+ * The same (x,z,seed) yields the same prototype, yaw and anisotropic scale
+ * regardless of input order or tile split. sampleHeight supplies a central-
+ * difference terrain normal; otherwise instances stand upright. Optional
+ * positionJitter (world units; default .25 with a sampler) resamples height
+ * at a stable offset from each grid center. Local bottom faces are flat at
+ * y=0 and rotate onto the tangent plane at each placement.
+ * Dispose returned geometry, material and material.map when removing the field.
+ */
+export function createBoulderField({placements,seed=1,prototypes=6,rockType='granite',scaleRange=[.5,1.2],sampleHeight,sampleNormal,positionJitter=sampleHeight ? .25 : 0}={}){
+  if(!Array.isArray(placements)||!Number.isFinite(seed)||!Number.isInteger(prototypes)||prototypes<1||prototypes>24||
+    !Array.isArray(scaleRange)||scaleRange.length!==2||!scaleRange.every(Number.isFinite)||scaleRange[0]<=0||scaleRange[1]<scaleRange[0]||
+    !Number.isFinite(positionJitter)||positionJitter<0||(positionJitter>0&&!sampleHeight)||
+    (sampleHeight!==undefined&&typeof sampleHeight!=='function')||(sampleNormal!==undefined&&typeof sampleNormal!=='function')||
+    !ROCK_TYPES.includes(rockType)||placements.some(p=>![p?.x,p?.y,p?.z].every(Number.isFinite)))
+    throw new RangeError('invalid boulder field options or placements');
+  const group=new THREE.Group();group.name='boulder-field';
+  if(!placements.length)return group;
+  const buckets=Array.from({length:prototypes},()=>[]);
+  for(const p of placements){
+    const h=coordinateHash(p.x,p.z,seed);
+    buckets[h%prototypes].push({placement:p,hash:h});
+  }
+  const material=createBoulderMaterial({rockType});
+  const up=new THREE.Vector3(0,1,0),normal=new THREE.Vector3(),position=new THREE.Vector3(),scale=new THREE.Vector3();
+  const align=new THREE.Quaternion(),yaw=new THREE.Quaternion(),rotation=new THREE.Quaternion(),matrix=new THREE.Matrix4();
+  for(let k=0;k<prototypes;k++){
+    const bucket=buckets[k];if(!bucket.length)continue;
+    const family=Object.keys(FAMILIES)[k%3];
+    const geometry=createBoulderGeometry({seed:coordinateHash(k,seed,seed,0x59ab34),family});
+    const mesh=new THREE.InstancedMesh(geometry,material,bucket.length);
+    mesh.name=`field:${family}:${k}`;mesh.userData.prototypeIndex=k;
+    mesh.userData.placements=bucket.map(b=>b.placement);
+    mesh.castShadow=true;mesh.receiveShadow=true;
+    for(let i=0;i<bucket.length;i++){
+      const {placement:p,hash:h}=bucket[i];
+      const px=p.x+positionJitter*(2*coordinateHash(p.x,p.z,seed,0x137a19)/4294967296-1);
+      const pz=p.z+positionJitter*(2*coordinateHash(p.x,p.z,seed,0x982dd4)/4294967296-1);
+      const py=positionJitter ? sampleHeight(px,pz) : p.y;
+      if(!Number.isFinite(py))throw new RangeError('invalid terrain height');
+      if(sampleNormal){normal.copy(sampleNormal(px,pz));}
+      else if(sampleHeight){
+        const step=.15;
+        normal.set((sampleHeight(px-step,pz)-sampleHeight(px+step,pz))/(2*step),1,
+          (sampleHeight(px,pz-step)-sampleHeight(px,pz+step))/(2*step));
+      } else normal.copy(up);
+      if(![normal.x,normal.y,normal.z].every(Number.isFinite)||normal.lengthSq()<1e-10||normal.y<=0)
+        throw new RangeError('invalid terrain normal');
+      normal.normalize();align.setFromUnitVectors(up,normal);
+      yaw.setFromAxisAngle(up,(coordinateHash(p.x,p.z,seed,0x749e9a)/4294967296)*TAU);
+      rotation.copy(align).multiply(yaw);
+      const base=scaleRange[0]+(scaleRange[1]-scaleRange[0])*(coordinateHash(p.x,p.z,seed,0x8a2657)/4294967296);
+      scale.set(base*(.8+.4*((h&1023)/1023)),base*(.76+.38*(((h>>>10)&1023)/1023)),base*(.8+.4*(((h>>>20)&1023)/1023)));
+      position.set(px,py,pz);matrix.compose(position,rotation,scale);
+      mesh.setMatrixAt(i,matrix);
+    }
+    mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingBox();mesh.computeBoundingSphere();
+    group.add(mesh);
+  }
+  group.userData.dispose=()=>{for(const mesh of group.children)mesh.geometry.dispose();material.map.dispose();material.dispose();};
+  return group;
 }

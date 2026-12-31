@@ -51,6 +51,22 @@ test('rock material has procedural texture, rough stone finish and colors', () =
   assert.ok(m.map?.isDataTexture && m.map.image.data.some(v=>v!==m.map.image.data[0]));
 });
 
+test('named stone finishes have distinct actual grain and bedding textures', () => {
+  const types=['granite','basalt','sandstone','limestone'];
+  const mats=types.map(rockType=>createBoulderMaterial({rockType}));
+  const sig=m=>Array.from(m.map.image.data).join(',');
+  assert.equal(new Set(mats.map(sig)).size,types.length);
+  for(const m of mats) assert.ok(m.isMeshStandardMaterial && m.map.isDataTexture && m.roughness>=.85);
+  const avg=m=>{const a=m.map.image.data;let sum=[0,0,0];for(let i=0;i<a.length;i+=4)for(let k=0;k<3;k++)sum[k]+=a[i+k];return sum.map(x=>x/(a.length/4));};
+  const [granite,basalt,sandstone,limestone]=mats.map(avg);
+  assert.ok(basalt[0]<granite[0]*.65);
+  assert.ok(sandstone[0]>sandstone[2]*1.3);
+  assert.ok(limestone[0]>basalt[0]*2);
+  assert.throws(()=>createBoulderMaterial({rockType:'toString'}),RangeError);
+  const mesh=createBoulder({rockType:'sandstone'});
+  assert.equal(sig(mesh.material),sig(mats[2]));
+});
+
 test('planner outputs instantiate positioned Three meshes without changing planner API', () => {
   const placements=planBoulders({bounds:{minX:0,maxX:12,minZ:0,maxZ:12},spacing:4,sampleHeight:(x,z)=>x*.1+z*.05});
   const mesh=createBoulder({seed:42, family:'block', placement:placements[0], scale:2});
