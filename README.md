@@ -10,6 +10,14 @@ and position to dress mountain slopes and elevation bands so they read as natura
 or a flat rock texture. Part of the [AvioWeave](https://github.com/avioweave) family. All AvioWeave libraries:
 https://github.com/avioweave and https://avioweave.github.io/
 
+## Scope & what to build next (read this first)
+
+This repo is specifically about mountain-slope *dressing* with discrete rock objects — see "Vision" below
+for Lewis's own framing. If you're an agent picking this repo up: read the full "Vision" → "What this is
+not" → "Boundary with avioweave/surfaces" sections below before writing any code; they already resolve the
+scope questions most likely to cause duplicate or misplaced work (surfaces vs. boulders vs. materials vs.
+sim, and the road-cut question specifically).
+
 ## Current implementation: terrain-aware placement
 
 `planBoulders()` is a pure, worker-safe heightfield planner. It samples a
