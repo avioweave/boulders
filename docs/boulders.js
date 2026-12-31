@@ -1,12 +1,17 @@
 // AvioWeave Boulders: pure terrain sampling; Three.js assets live in mesh.js.
 // Vision and scope: see README.md.
 
+import { planScatter } from '@avioweave/foundation/scatter';
+
 /**
- * Sample world-anchored grid centers against a heightfield. Slope is rise/run
- * (not degrees), estimated with central differences over one grid spacing.
- * Inclusive elevation and slope limits permit adjacent bands to share edges.
- * The sampler must accept coordinates beyond the bounds for edge gradients.
- * Returns objects in z-major order; no three.js or mutable global state.
+ * Thin wrapper around @avioweave/foundation's planScatter(), the shared
+ * scatter/placement engine this module's own grid-sampling/slope-filtering
+ * math was promoted into (see the foundation repo's SCATTER-ROADMAP.md).
+ * Keeps planBoulders()'s exact existing contract: world-anchored grid
+ * centers, inclusive elevation band and slope (rise/run, central-difference)
+ * filtering, z-major { x, y, z, slope } output, no jitter/rotation/scale and
+ * no three.js. The sampler must accept coordinates beyond bounds for edge
+ * gradients. Invalid bounds, spacing or bands throw RangeError.
  */
 export function planBoulders({ bounds, spacing, sampleHeight, elevationBand = [-Infinity, Infinity], slopeRange = [0, Infinity] }) {
   if (!bounds || ![bounds.minX, bounds.maxX, bounds.minZ, bounds.maxZ].every(Number.isFinite) ||
@@ -17,26 +22,27 @@ export function planBoulders({ bounds, spacing, sampleHeight, elevationBand = [-
       elevationBand[0] > elevationBand[1] || slopeRange[0] < 0 || slopeRange[0] > slopeRange[1]) {
     throw new RangeError('planBoulders: invalid bounds, spacing, sampler or band');
   }
-  const rocks = [];
   const half = spacing / 2;
-  const firstX = Math.ceil(bounds.minX / spacing - 0.5);
-  const firstZ = Math.ceil(bounds.minZ / spacing - 0.5);
-  for (let iz = firstZ; (iz + 0.5) * spacing < bounds.maxZ; iz++) {
-    const z = (iz + 0.5) * spacing;
-    for (let ix = firstX; (ix + 0.5) * spacing < bounds.maxX; ix++) {
-      const x = (ix + 0.5) * spacing;
-      const y = sampleHeight(x, z);
-      if (!Number.isFinite(y) || y < elevationBand[0] || y > elevationBand[1]) continue;
-      const east = sampleHeight(x + half, z);
-      const west = sampleHeight(x - half, z);
-      const north = sampleHeight(x, z + half);
-      const south = sampleHeight(x, z - half);
-      if (![east, west, north, south].every(Number.isFinite)) continue;
-      const slope = Math.hypot((east - west) / spacing, (north - south) / spacing);
-      if (slope >= slopeRange[0] && slope <= slopeRange[1]) rocks.push({ x, y, z, slope });
-    }
-  }
-  return rocks;
+  const placements = planScatter({
+    bounds,
+    spacing,
+    sampleHeight,
+    elevationBand,
+    slopeRange,
+    seed: 0,
+    rotationJitter: false,
+  });
+  return placements
+    .map(({ x, y, z }) => ({
+      x,
+      y,
+      z,
+      slope: Math.hypot(
+        (sampleHeight(x + half, z) - sampleHeight(x - half, z)) / spacing,
+        (sampleHeight(x, z + half) - sampleHeight(x, z - half)) / spacing
+      ),
+    }))
+    .sort((a, b) => a.z - b.z || a.x - b.x);
 }
 
 export const STATUS = 'scaffold';

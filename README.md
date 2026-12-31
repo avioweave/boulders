@@ -20,7 +20,9 @@ sim, and the road-cut question specifically).
 
 ## Current implementation: placement + Three.js assets
 
-`planBoulders()` remains a pure, worker-safe heightfield planner. It samples a
+`planBoulders()` remains a pure, worker-safe heightfield planner — now a thin wrapper around
+[`@avioweave/foundation`](https://github.com/avioweave/foundation)'s shared `planScatter()`, the
+scatter/placement engine this module's own grid/slope math was promoted into. It samples a
 **world-anchored grid** at cell centers, so splitting the same area into tiles
 preserves placements. It filters by inclusive elevation band (meters) and
 slope (rise/run), estimating slope with central differences. Its output is

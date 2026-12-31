@@ -6,6 +6,9 @@
   "type": "module",
   "main": "src/index.js",
   "license": "MIT",
+  "dependencies": {
+    "@avioweave/foundation": "github:avioweave/foundation#9bd1a7f"
+  },
   "peerDependencies": {
     "three": ">=0.170.0"
   },
