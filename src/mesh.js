@@ -11,61 +11,64 @@ function random(seed) {
   return () => { s ^= s << 13; s ^= s >>> 17; s ^= s << 5; return (s >>> 0) / 4294967296; };
 }
 
-/** Closed, faceted rock in local +Y. Its base touches y=0; one unit is about one metre. */
+/** Closed, eroded rock in local +Y, with a flat terrain-contacting underside. */
 export function createBoulderGeometry({ seed = 1, family = 'block' } = {}) {
   if (!Object.hasOwn(FAMILIES, family) || !Number.isFinite(seed)) throw new RangeError('invalid boulder family or seed');
-  const spec = FAMILIES[family], rand = random(seed), sectors = 13;
-  const heights = [0, .14, .39, .65, .86, 1];
-  const radii = [.64, .92, 1, spec.shoulder * .89, .77, family === 'spire' ? .37 : .53];
-  const phase = rand() * TAU, lobes = 3 + Math.floor(rand() * 3);
-  const vertices = heights.map((h, ring) => Array.from({ length: sectors }, (_, i) => {
-    const theta = TAU * i / sectors;
-    const angular = 1 + .09 * Math.sin(theta * lobes + phase) + (rand() - .5) * .13;
-    const r = radii[ring] * angular;
-    const shift = ring === 0 ? 0 : Math.sin(phase + ring * 1.7) * .055;
-    const y = ring === 0 ? 0 : spec.height * (h + (ring === 5 ? 0 : (rand() - .5) * .045));
-    return [spec.width * r * Math.cos(theta) + shift, y, spec.depth * r * Math.sin(theta) + shift * .6];
-  }));
-  const positions = [], normals = [], colors = [], uvs = [];
-  const tones = [0x898778, 0x777b72, 0xa09b87, 0x666c68, 0xaaa38e];
-  function face(a,b,c, band) {
-    const va = new THREE.Vector3(...a), vb = new THREE.Vector3(...b), vc = new THREE.Vector3(...c);
-    const normal = vb.clone().sub(va).cross(vc.clone().sub(va)).normalize();
-    const tint = new THREE.Color(tones[(Math.floor(rand() * tones.length) + band) % tones.length]);
-    const warmth = .91 + rand() * .17;
-    tint.multiplyScalar(warmth);
-    for (const v of [va,vb,vc]) {
-      positions.push(v.x,v.y,v.z); normals.push(normal.x,normal.y,normal.z);
-      colors.push(tint.r,tint.g,tint.b);
-      uvs.push(v.x * .44 + .5, v.y * .65 + .5);
+  const spec = FAMILIES[family], rand = random(seed), sectors = 48, rings = 25;
+  const phase = rand() * TAU, phase2 = rand() * TAU, phase3 = rand() * TAU;
+  const positions = [], uvs = [], indices = [];
+  const profile = [ .66, .79, .91, .99, 1, .98, .93 * spec.shoulder,
+    .84 * spec.shoulder, .72, .57, .39, .19, 0 ];
+  function add(x,y,z) {
+    positions.push(x,y,z);
+    uvs.push(x * .65 + .5, y * 1.7 + .1);
+    return positions.length / 3 - 1;
+  }
+  for (let j = 0; j < rings; j++) {
+    const t = j / rings, scaled = t * (profile.length - 1);
+    const k = Math.floor(scaled), blend = scaled - k;
+    const r0 = profile[k] * (1-blend) + profile[k+1] * blend;
+    for (let i = 0; i < sectors; i++) {
+      const theta = TAU * i / sectors;
+      // Broad irregular strata, offset lobes, and smaller rounded erosion: no vertex white noise.
+      const lobes = .11 * Math.sin(3*theta + phase + .7*t)
+        + .065 * Math.sin(5*theta - .8*t + phase2)
+        + .027 * Math.sin(9*theta + 4*t + phase3)
+        + .045 * Math.sin(2*theta + 8*t + phase2);
+      const radius = r0 * (1 + lobes);
+      const shiftX = .10 * Math.sin(phase2 + 2.7*t) * Math.sin(Math.PI*t);
+      const shiftZ = .085 * Math.cos(phase + 3.1*t) * Math.sin(Math.PI*t);
+      const y = spec.height * (t + (j === 0 ? 0 : .018 * Math.sin(4*theta + phase + 5*t) * Math.sin(Math.PI*t)));
+      add(spec.width * radius * Math.cos(theta) + shiftX, y,
+        spec.depth * radius * Math.sin(theta) + shiftZ);
     }
   }
-  const origin = [0,0,0], crown = [0,spec.height * .97,0];
-  for (let i=0; i<sectors; i++) {
-    const next = (i+1)%sectors;
-    face(origin, vertices[0][i], vertices[0][next], 0);
-    for (let ring=0; ring<heights.length-1; ring++) {
-      const a=vertices[ring][i], b=vertices[ring][next];
-      const c=vertices[ring+1][i], d=vertices[ring+1][next];
-      face(a,c,b,ring); face(b,c,d,ring);
-    }
-    face(crown,vertices[5][next],vertices[5][i],5);
+  const crown = add(0, spec.height, 0);
+  for (let j = 0; j < rings - 1; j++) for (let i = 0; i < sectors; i++) {
+    const next = (i+1)%sectors, a=j*sectors+i, b=j*sectors+next;
+    const c=(j+1)*sectors+i, d=(j+1)*sectors+next;
+    indices.push(a,c,b,b,c,d);
   }
+  for (let i = 0; i < sectors; i++) indices.push((rings-1)*sectors+i,crown,(rings-1)*sectors+(i+1)%sectors);
+  // Separate underside rim keeps its normals downward while the side seam remains welded.
+  const bottom = add(0,0,0), rim=[];
+  for (let i=0;i<sectors;i++) rim.push(add(...positions.slice(i*3,i*3+3)));
+  for (let i=0;i<sectors;i++) indices.push(bottom,rim[i],rim[(i+1)%sectors]);
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
-  geometry.setAttribute('normal',new THREE.Float32BufferAttribute(normals,3));
-  geometry.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
   geometry.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));
+  geometry.setIndex(indices);
+  geometry.computeVertexNormals();
   geometry.computeBoundingBox(); geometry.computeBoundingSphere();
   return geometry;
 }
 
 export const ROCK_TYPES = Object.freeze(['granite','basalt','sandstone','limestone']);
 
-/** Procedural mineral grain / bedding albedo multiplied by the faceted vertex color. */
+/** Mineral-grain albedo and fine relief over the continuous eroded surface. */
 export function createBoulderMaterial({rockType='granite'} = {}) {
   if(!ROCK_TYPES.includes(rockType)) throw new RangeError('invalid rock type');
-  const size=64, data=new Uint8Array(size*size*4), rand=random(0x673425);
+  const size=128, data=new Uint8Array(size*size*4), relief=new Uint8Array(size*size*4), rand=random(0x673425);
   for (let y=0; y<size; y++) for(let x=0; x<size; x++) {
     const i=y*size+x, grain=rand(), fine=rand(), band=Math.sin(y*TAU/8)*.5+.5;
     let rgb;
@@ -73,18 +76,31 @@ export function createBoulderMaterial({rockType='granite'} = {}) {
       case 'basalt': { const pore=grain>.97 ? -25 : 0; rgb=[82+fine*17+pore,88+fine*15+pore,89+fine*13+pore]; break; }
       case 'sandstone': { const v=band*24+fine*18; rgb=[225+v,164+v*.65,100+v*.43]; break; }
       case 'limestone': { const v=band*16+fine*13; rgb=[214+v,207+v,181+v]; break; }
-      default: { const fleck=grain>.88 ? 35 : grain<.08 ? -35 : 0; rgb=[194+fine*25+fleck,196+fine*24+fleck,187+fine*24+fleck]; }
+      default: {
+        const mottling = 17*Math.sin(x*.095 + 1.6*Math.sin(y*.075))
+          + 12*Math.sin(y*.11 - x*.045) + 7*Math.sin((x+y)*.19);
+        const fleck=grain>.90 ? 25 : grain<.075 ? -25 : 0;
+        rgb=[151+mottling+fine*14+fleck,153+mottling+fine*13+fleck,149+mottling*.85+fine*13+fleck];
+      }
     }
     data.set([...rgb.map(v=>Math.max(0,Math.min(255,Math.round(v)))),255],i*4);
+    const height = Math.round(85 + fine*65 + (rockType==='sandstone' || rockType==='limestone' ? band*45 : grain*35));
+    relief.set([height,height,height,255],i*4);
   }
   const map=new THREE.DataTexture(data,size,size,THREE.RGBAFormat);
+  const bumpMap=new THREE.DataTexture(relief,size,size,THREE.RGBAFormat);
+  bumpMap.wrapS=bumpMap.wrapT=THREE.RepeatWrapping;
+  bumpMap.magFilter=THREE.LinearFilter;
+  bumpMap.minFilter=THREE.LinearMipmapLinearFilter;
+  bumpMap.generateMipmaps=true;
+  bumpMap.needsUpdate=true;
   map.colorSpace=THREE.SRGBColorSpace;
   map.wrapS=map.wrapT=THREE.RepeatWrapping;
   map.magFilter=THREE.LinearFilter;
   map.minFilter=THREE.LinearMipmapLinearFilter;
   map.generateMipmaps=true;
   map.needsUpdate=true;
-  return new THREE.MeshStandardMaterial({map, vertexColors:true, roughness:.96, metalness:0, flatShading:true});
+  return new THREE.MeshStandardMaterial({map, bumpMap, bumpScale: rockType==='sandstone' ? .027 : .019, roughness:.96, metalness:0});
 }
 
 /** Make a reusable scene mesh. placement accepts an unchanged planBoulders() record. */
@@ -113,7 +129,7 @@ function coordinateHash(x,z,seed,salt=0){
  * positionJitter (world units; default .25 with a sampler) resamples height
  * at a stable offset from each grid center. Local bottom faces are flat at
  * y=0 and rotate onto the tangent plane at each placement.
- * Dispose returned geometry, material and material.map when removing the field.
+ * Dispose returned geometry, material, material.map and material.bumpMap when removing the field.
  */
 export function createBoulderField({placements,seed=1,prototypes=6,rockType='granite',scaleRange=[.5,1.2],sampleHeight,sampleNormal,positionJitter=sampleHeight ? .25 : 0}={}){
   if(!Array.isArray(placements)||!Number.isFinite(seed)||!Number.isInteger(prototypes)||prototypes<1||prototypes>24||
@@ -165,6 +181,6 @@ export function createBoulderField({placements,seed=1,prototypes=6,rockType='gra
     mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingBox();mesh.computeBoundingSphere();
     group.add(mesh);
   }
-  group.userData.dispose=()=>{for(const mesh of group.children)mesh.geometry.dispose();material.map.dispose();material.dispose();};
+  group.userData.dispose=()=>{for(const mesh of group.children)mesh.geometry.dispose();material.map.dispose();material.bumpMap.dispose();material.dispose();};
   return group;
 }

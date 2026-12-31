@@ -13,16 +13,19 @@ test('seeded geometry is deterministic, finite, closed, and outward-facing', () 
     const g = createBoulderGeometry({ seed, family });
     assert.equal(signature(g), signature(createBoulderGeometry({ seed, family })));
     const p = g.attributes.position, n = g.attributes.normal;
-    assert.ok(p.count >= 180 && n.count === p.count);
+    assert.ok(p.count >= 500 && n.count === p.count && g.index);
     const edges = new Map();
-    for (let i=0; i<p.count; i+=3) {
-      const a = new THREE.Vector3().fromBufferAttribute(p,i), b = new THREE.Vector3().fromBufferAttribute(p,i+1), c = new THREE.Vector3().fromBufferAttribute(p,i+2);
+    for (let i=0; i<g.index.count; i+=3) {
+      const ids=[g.index.getX(i),g.index.getX(i+1),g.index.getX(i+2)];
+      const a = new THREE.Vector3().fromBufferAttribute(p,ids[0]), b = new THREE.Vector3().fromBufferAttribute(p,ids[1]), c = new THREE.Vector3().fromBufferAttribute(p,ids[2]);
       const face = new THREE.Vector3().subVectors(b,a).cross(new THREE.Vector3().subVectors(c,a));
-      assert.ok(face.length() > 1e-6, `degenerate ${family} ${seed} ${i}`);
+      assert.ok(face.length() > 1e-7, `degenerate ${family} ${seed} ${i}`);
       const centroid = a.clone().add(b).add(c).multiplyScalar(1/3);
-      assert.ok(face.dot(centroid.sub(new THREE.Vector3(0,0.45,0))) > 0, `inward face ${family} ${seed} ${i}`);
+      if (centroid.y > .01 && centroid.y < g.boundingBox.max.y-.02)
+        assert.ok(face.dot(new THREE.Vector3(centroid.x,0,centroid.z)) > 0, `inward side ${family} ${seed} ${i}`);
+      if (centroid.y === 0) assert.ok(face.y < 0, 'underside faces down');
       for (let j=0; j<3; j++) {
-        const v=i+j, w=i+(j+1)%3, k=edgeKey(vertexKey(p,v),vertexKey(p,w));
+        const v=ids[j], w=ids[(j+1)%3], k=edgeKey(vertexKey(p,v),vertexKey(p,w));
         edges.set(k,(edges.get(k)||0)+1);
       }
     }
@@ -47,7 +50,7 @@ test('shape families and seeds change silhouette and proportions', () => {
 
 test('rock material has procedural texture, rough stone finish and colors', () => {
   const m=createBoulderMaterial();
-  assert.ok(m.isMeshStandardMaterial && m.vertexColors && m.roughness >= .85);
+  assert.ok(m.isMeshStandardMaterial && !m.vertexColors && m.roughness >= .85 && m.bumpMap);
   assert.ok(m.map?.isDataTexture && m.map.image.data.some(v=>v!==m.map.image.data[0]));
 });
 

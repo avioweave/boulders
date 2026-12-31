@@ -49,8 +49,8 @@ not jittered transforms. `STATUS` remains `'scaffold'` for API compatibility.
 and `createBoulderField({ placements, seed, prototypes, rockType, scaleRange, sampleHeight, sampleNormal, positionJitter })`.
 Families are `block`, `slab`, and `spire`; finishes are stylized `granite`,
 `basalt`, `sandstone`, and `limestone` procedural albedo maps (not strict
-geological simulations). Seeds deterministically vary the closed faceted shell.
-Geometry is local +Y with its flat base at `y=0`.
+geological simulations). Seeds deterministically vary a closed, indexed, smoothly shaded shell with broad lobes and rounded shoulders.
+Geometry is local +Y with its flat base at `y=0`. Four procedural mineral albedo maps and fine bump maps provide surface detail; the profile remains deliberately stylized rather than photogrammetric.
 
 ```js
 import { createBoulderField } from './src/mesh.js';

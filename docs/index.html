@@ -37,7 +37,7 @@ footer {padding-top:22px;padding-bottom:40px;color:#94a59c;font-size:13px;line-h
 <header><div class="brand">AVIOWEAVE / BOULDERS</div><div class="tag">PROCEDURAL ASSET STUDY · 01</div></header>
 <main>
 <h1>Mountains, dressed in stone.</h1>
-<p class="intro">A small library of seeded boulder prototypes, repeated across a real 3D slope with world-stable rotation, nonuniform scale and terrain-aligned footing. Switch to the close study to inspect each faceted rock finish.</p>
+<p class="intro">A small library of seeded boulder prototypes, repeated across a real 3D slope with world-stable rotation, nonuniform scale and terrain-aligned footing. Switch to the close study to inspect each weathered stone finish.</p>
 <div class="layout">
   <section class="stage" aria-label="Interactive Three.js boulder preview">
     <div class="stage-label" id="stageLabel">01 / BLOCK · QUARTER</div>
@@ -93,7 +93,7 @@ let yaw=.7,pitch=.38,dist=mode==='field'?18:5.7;
 function updateLabel(){document.querySelector('#stageLabel').textContent=`${mode==='field'?'MOUNTAIN FIELD':document.querySelector('#family').value.toUpperCase()} / ${document.querySelector('#rockType').value.toUpperCase()} · ${view.toUpperCase()}`;}
 function rebuild(){
   if(field){scene.remove(field);field.userData.dispose();}
-  if(hero){scene.remove(hero);hero.geometry.dispose();hero.material.map.dispose();hero.material.dispose();}
+  if(hero){scene.remove(hero);hero.geometry.dispose();hero.material.map.dispose();hero.material.bumpMap.dispose();hero.material.dispose();}
   const seed=Number(document.querySelector('#seed').value)||0, family=document.querySelector('#family').value;
   const rockType=document.querySelector('#rockType').value, size=Number(document.querySelector('#scale').value)/100;
   field=createBoulderField({placements,seed,prototypes:6,rockType,scaleRange:[.32*size,.7*size],sampleHeight:height,positionJitter:.36});
