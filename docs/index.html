@@ -61,20 +61,21 @@ footer {padding-top:22px;padding-bottom:40px;color:#94a59c;font-size:13px;line-h
 import * as THREE from 'three';
 import {createBoulder, createBoulderField} from './mesh.js';
 import {planBoulders} from './boulders.js';
+import {dragOrbitYaw, configurePreviewShadow, createContactPatch} from './preview.js';
 const stage=document.querySelector('.stage');
 const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
 renderer.setPixelRatio(Math.min(devicePixelRatio,2));
 renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 renderer.outputColorSpace=THREE.SRGBColorSpace;
 renderer.toneMapping=THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure=1.18;
+renderer.toneMappingExposure=1;
 stage.prepend(renderer.domElement);
 const scene=new THREE.Scene(); scene.background=new THREE.Color(0x263531); scene.fog=new THREE.Fog(0x263531,16,55);
 const camera=new THREE.PerspectiveCamera(38,1,.1,100);
-const ambient=new THREE.HemisphereLight(0xdfe9d5,0x363e37,2.1);scene.add(ambient);
-const sun=new THREE.DirectionalLight(0xffe1af,3.8);sun.position.set(-3,8,5);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);
-sun.shadow.camera.left=-8;sun.shadow.camera.right=8;sun.shadow.camera.top=8;sun.shadow.camera.bottom=-8;sun.shadow.bias=-.0005;scene.add(sun);
-const rim=new THREE.DirectionalLight(0xb5d4ca,2);rim.position.set(4,4,-5);scene.add(rim);
+const ambient=new THREE.HemisphereLight(0xe0e7da,0x41453c,.8);scene.add(ambient);
+const sun=new THREE.DirectionalLight(0xffe7c7,2.5);sun.castShadow=true;sun.shadow.mapSize.set(4096,4096);
+sun.shadow.bias=-.00012;sun.shadow.normalBias=.014;scene.add(sun,sun.target);
+const rim=new THREE.DirectionalLight(0xb5d4ca,.55);rim.position.set(4,4,-5);scene.add(rim);
 const ground=new THREE.Mesh(new THREE.PlaneGeometry(200,200),new THREE.MeshStandardMaterial({color:0x475448,roughness:1}));
 ground.rotation.x=-Math.PI/2;ground.position.y=-.025;ground.receiveShadow=true;scene.add(ground);
 const height=(x,z)=>.29*x+.09*z+.4+.35*Math.sin(x*.7)*Math.cos(z*.5);
@@ -86,26 +87,31 @@ terrainGeometry.computeVertexNormals();
 const terrain=new THREE.Mesh(terrainGeometry,new THREE.MeshStandardMaterial({color:0x5a6753,roughness:1,side:THREE.DoubleSide}));
 terrain.receiveShadow=true;scene.add(terrain);
 const placements=planBoulders({bounds:{minX:-6.4,maxX:6.4,minZ:-6.4,maxZ:6.4},spacing:1.28,sampleHeight:height});
-let field,hero,mode=new URLSearchParams(location.search).get('mode')==='single'?'single':'field';
+let field,hero,fieldContact,heroContact,mode=new URLSearchParams(location.search).get('mode')==='single'?'single':'field';
 let view=new URLSearchParams(location.search).get('view')||'quarter';
 if(!['quarter','side','top'].includes(view))view='quarter';
 let yaw=.7,pitch=.38,dist=mode==='field'?18:5.7;
 function updateLabel(){document.querySelector('#stageLabel').textContent=`${mode==='field'?'MOUNTAIN FIELD':document.querySelector('#family').value.toUpperCase()} / ${document.querySelector('#rockType').value.toUpperCase()} · ${view.toUpperCase()}`;}
 function rebuild(){
   if(field){scene.remove(field);field.userData.dispose();}
+  if(fieldContact){scene.remove(fieldContact);for(const patch of fieldContact.children)patch.userData.dispose();}
   if(hero){scene.remove(hero);hero.geometry.dispose();hero.material.map.dispose();hero.material.bumpMap.dispose();hero.material.dispose();}
+  if(heroContact){scene.remove(heroContact);heroContact.userData.dispose();}
   const seed=Number(document.querySelector('#seed').value)||0, family=document.querySelector('#family').value;
   const rockType=document.querySelector('#rockType').value, size=Number(document.querySelector('#scale').value)/100;
   field=createBoulderField({placements,seed,prototypes:6,rockType,scaleRange:[.32*size,.7*size],sampleHeight:height,positionJitter:.36});
   scene.add(field);
+  fieldContact=new THREE.Group();for(const mesh of field.children)fieldContact.add(createContactPatch(mesh));scene.add(fieldContact);
   hero=createBoulder({seed,family,rockType,scale:size});scene.add(hero);
+  heroContact=createContactPatch(hero);scene.add(heroContact);
   document.querySelector('#scaleValue').value=`${size.toFixed(1)}×`;
   document.querySelector('#count').textContent=`${placements.length} rocks · ${field.children.length} prototype draw calls`;
   showMode();
 }
 function showMode(){
-  field.visible=terrain.visible=mode==='field';
-  hero.visible=ground.visible=mode==='single';
+  configurePreviewShadow(sun,mode);
+  field.visible=terrain.visible=fieldContact.visible=mode==='field';
+  hero.visible=ground.visible=heroContact.visible=mode==='single';
   document.querySelectorAll('[data-mode]').forEach(b=>b.classList.toggle('active',b.dataset.mode===mode));
   updateLabel();
 }
@@ -122,7 +128,7 @@ document.querySelectorAll('[data-mode]').forEach(b=>b.addEventListener('click',(
 document.querySelectorAll('[data-view]').forEach(b=>b.addEventListener('click',()=>setView(b.dataset.view)));
 let pointer=null;
 renderer.domElement.addEventListener('pointerdown',e=>{pointer=[e.clientX,e.clientY];renderer.domElement.setPointerCapture(e.pointerId)});
-renderer.domElement.addEventListener('pointermove',e=>{if(!pointer)return;yaw+=(e.clientX-pointer[0])*.008;pitch=THREE.MathUtils.clamp(pitch+(e.clientY-pointer[1])*.006,.06,1.5);pointer=[e.clientX,e.clientY]});
+renderer.domElement.addEventListener('pointermove',e=>{if(!pointer)return;yaw=dragOrbitYaw(yaw,e.clientX-pointer[0]);pitch=THREE.MathUtils.clamp(pitch+(e.clientY-pointer[1])*.006,.06,1.5);pointer=[e.clientX,e.clientY]});
 renderer.domElement.addEventListener('pointerup',()=>{pointer=null});
 renderer.domElement.addEventListener('wheel',e=>{e.preventDefault();dist=THREE.MathUtils.clamp(dist+e.deltaY*.009,mode==='field'?10:3.3,mode==='field'?28:9)},{passive:false});
 function render(){
